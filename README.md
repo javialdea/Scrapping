@@ -93,3 +93,38 @@ El historial de lo ya enviado se conserva entre ejecuciones con la caché de Act
    - `CORREO_DESTINO`: la dirección que recibe el informe
 
 Para probar el envío en local, copia `.env.example` como `.env` y rellénalo.
+
+## Resumen de prensa (criterios APM)
+
+Resumen diario de noticias sobre periodismo y medios, con su propia configuración
+(`config/prensa-apm.json`), su propio historial y su propio destinatario.
+
+```bash
+npm run prensa-apm -- --prueba   # genera resultados/prensa-apm/correo-AAAA-MM-DD.html sin enviar nada
+```
+
+- **Medios y periodismo**: webs especializadas (`"todas": true`): entra todo lo que publican.
+- **Agencias y prensa general**: EFE, Europa Press, The Conversation y grandes medios
+  nacionales vía Google News, filtrados por las palabras clave.
+- **La APM**: cualquier noticia que cite a la APM o a María Rey (de esta se leen los párrafos).
+- Filtros contra el ruido: `excluirDominios` (medios extranjeros, redes sociales),
+  `excluirTitulos` (p. ej. "dónde ver") y `antiguedadMaxHoras` (los lunes, +48 h).
+
+Workflow: `.github/workflows/prensa-apm.yml`. Necesita además el secreto
+`CORREO_DESTINO_APM` (admite varias direcciones separadas por comas). Al lanzarlo a mano,
+la casilla **"Enviármelo solo a mí"** lo manda a `CORREO_DESTINO` sin marcar nada como enviado.
+
+## Envío puntual con cron-job.org
+
+GitHub retrasa las ejecuciones programadas (a veces horas). Para que el correo llegue a su hora:
+
+1. GitHub → **Settings → Developer settings → Personal access tokens → Fine-grained tokens**:
+   token solo para el repositorio `Scrapping`, permiso **Actions: Read and write**.
+2. En <https://cron-job.org>, crear un trabajo:
+   - URL: `https://api.github.com/repos/javialdea/Scrapping/actions/workflows/prensa-apm.yml/dispatches`
+     (o `diario.yml` para la vigilancia diaria)
+   - Método **POST**, cuerpo `{"ref":"main"}`
+   - Cabeceras: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`
+   - Horario: lunes a viernes a la hora deseada, zona horaria **Europe/Madrid**.
+3. El horario de GitHub queda como respaldo: en el resumen APM, si ese día ya se envió,
+   no se repite.

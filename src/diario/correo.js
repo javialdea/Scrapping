@@ -4,15 +4,23 @@ import { escaparHtml as e } from '../lib/texto.js';
 const COLOR = { texto: '#1d2330', suave: '#5b6475', acento: '#1f5fbf', borde: '#e2e5ea', fondo: '#f4f5f7' };
 const FUENTE_LETRA = "font-family:Segoe UI,Arial,sans-serif;";
 
+const POR_DEFECTO = {
+  titulo: 'Vigilancia diaria',
+  aviso: '',
+  sinNovedades: 'Hoy no hay publicaciones nuevas que coincidan con tus palabras clave.',
+  pie: 'Fuentes: BOE, boletines autonómicos, Plataforma de Contratación del Sector Público, BDNS y medios de comunicación (solo titular, fragmento y enlace).',
+};
+
 // secciones: [{ titulo, registros }]
-export function componerCorreo(secciones, fecha) {
+export function componerCorreo(secciones, fecha, opciones = {}) {
+  const { titulo, aviso, sinNovedades, pie } = { ...POR_DEFECTO, ...opciones };
   const total = secciones.reduce((n, s) => n + s.registros.length, 0);
   const fechaLarga = fecha.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const conResultados = secciones.filter((s) => s.registros.length > 0);
 
   const asunto = total === 0
-    ? `Vigilancia diaria · ${fecha.toLocaleDateString('es-ES')} · sin novedades`
-    : `Vigilancia diaria · ${fecha.toLocaleDateString('es-ES')} · ${secciones
+    ? `${titulo} · ${fecha.toLocaleDateString('es-ES')} · sin novedades`
+    : `${titulo} · ${fecha.toLocaleDateString('es-ES')} · ${secciones
       .filter((s) => s.registros.length)
       .map((s) => `${s.registros.length} ${s.corto}`)
       .join(', ')}`;
@@ -24,7 +32,7 @@ export function componerCorreo(secciones, fecha) {
     </td>`).join('');
 
   const cuerpo = conResultados.length === 0
-    ? `<p style="${FUENTE_LETRA}font-size:15px;color:${COLOR.suave};">Hoy no hay publicaciones nuevas que coincidan con tus palabras clave.</p>`
+    ? `<p style="${FUENTE_LETRA}font-size:15px;color:${COLOR.suave};">${e(sinNovedades)}</p>`
     : conResultados.map((s) => `
       <h2 style="${FUENTE_LETRA}font-size:17px;color:${COLOR.texto};margin:28px 0 8px;border-bottom:2px solid ${COLOR.acento};padding-bottom:4px;">
         ${e(s.titulo)} <span style="font-weight:normal;color:${COLOR.suave};font-size:14px;">(${s.registros.length})</span>
@@ -38,12 +46,13 @@ export function componerCorreo(secciones, fecha) {
 <tr><td align="center" style="padding:24px 12px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px;">
     <tr><td>
-      <h1 style="${FUENTE_LETRA}font-size:22px;color:${COLOR.texto};margin:0;">Vigilancia diaria</h1>
+      <h1 style="${FUENTE_LETRA}font-size:22px;color:${COLOR.texto};margin:0;">${e(titulo)}</h1>
       <p style="${FUENTE_LETRA}font-size:14px;color:${COLOR.suave};margin:4px 0 16px;">${e(fechaLarga)}</p>
+      ${aviso ? `<p style="${FUENTE_LETRA}font-size:13px;color:${COLOR.texto};background:#fff8e1;border:1px solid #f0d98c;padding:8px 12px;margin:0 0 16px;">${e(aviso)}</p>` : ''}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>${resumen}</tr></table>
       ${cuerpo}
       <p style="${FUENTE_LETRA}font-size:12px;color:${COLOR.suave};margin-top:32px;">
-        Fuentes: BOE, boletines autonómicos, Plataforma de Contratación del Sector Público, BDNS y medios de comunicación (solo titular, fragmento y enlace).
+        ${e(pie)}
       </p>
     </td></tr>
   </table>
@@ -52,7 +61,8 @@ export function componerCorreo(secciones, fecha) {
 </body></html>`;
 
   const texto = [
-    `Vigilancia diaria · ${fechaLarga}`,
+    `${titulo} · ${fechaLarga}`,
+    ...(aviso ? [aviso] : []),
     ...secciones.flatMap((s) => s.registros.length === 0 ? [] : [
       '', `== ${s.titulo} (${s.registros.length}) ==`,
       ...s.registros.map((r) => [
@@ -62,7 +72,7 @@ export function componerCorreo(secciones, fecha) {
         `  ${r.enlace}`,
       ].join('\n')),
     ]),
-    ...(total === 0 ? ['', 'Hoy no hay publicaciones nuevas que coincidan con tus palabras clave.'] : []),
+    ...(total === 0 ? ['', sinNovedades] : []),
   ].join('\n');
 
   return { asunto, html, texto, total };
@@ -80,7 +90,7 @@ function tarjeta(r) {
           ${r.fragmento ? `<div style="${FUENTE_LETRA}font-size:13px;color:${COLOR.suave};">${e(r.fragmento)}</div>` : ''}
           ${(r.parrafos ?? []).map((p) => `
           <div style="${FUENTE_LETRA}font-size:13px;line-height:1.5;color:${COLOR.texto};border-left:3px solid ${COLOR.acento};padding:4px 0 4px 10px;margin:8px 0;">${e(p)}</div>`).join('')}
-          <div style="${FUENTE_LETRA}font-size:12px;color:${COLOR.suave};margin-top:6px;">🔎 ${e(r.coincidencias)}</div>
+          ${r.coincidencias ? `<div style="${FUENTE_LETRA}font-size:12px;color:${COLOR.suave};margin-top:6px;">🔎 ${e(r.coincidencias)}</div>` : ''}
         </td></tr>
       </table>`;
 }

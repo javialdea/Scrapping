@@ -1,0 +1,66 @@
+{
+  "palabrasClave": [
+    "periodista*",
+    "periodismo",
+    "medios de comunicación",
+    {
+      "palabra": "medios",
+      "requiere": ["periodist*", "audiencia*", "televisi*", "radio*", "prensa", "informativ*", "cadena*", "editorial*", "diario*", "RTVE"]
+    },
+    {
+      "palabra": "prensa",
+      "requiere": ["periodist*", "libertad", "medios", "diario*", "televisi*", "radio*", "editorial*", "asociación", "RTVE"]
+    },
+    "televisión",
+    "televisiones",
+    "RTVE",
+    "radio",
+    "Asociación de la Prensa de Madrid",
+    "APM",
+    "María Rey"
+  ],
+  "temasApm": ["APM", "Asociación de la Prensa de Madrid", "María Rey"],
+  "busquedasGoogleNews": [
+    "\"Asociación de la Prensa de Madrid\"",
+    "APM periodistas",
+    "site:efe.com (periodistas OR periodismo OR RTVE OR prensa OR televisión OR radio)",
+    "site:europapress.es (periodistas OR periodismo OR RTVE OR prensa OR televisión OR radio)",
+    "RTVE -site:rtve.es",
+    "(periodistas OR periodismo OR \"medios de comunicación\" OR prensa OR televisión OR radio) (site:elpais.com OR site:elmundo.es OR site:abc.es OR site:lavanguardia.com OR site:elconfidencial.com OR site:eldiario.es OR site:20minutos.es OR site:larazon.es OR site:publico.es OR site:elperiodico.com OR site:cadenaser.com OR site:cope.es OR site:rtve.es OR site:theobjective.com OR site:vozpopuli.com OR site:elespanol.com OR site:infolibre.es OR site:telemadrid.es)"
+  ],
+  "textoCompleto": {
+    "nombres": ["María Rey"],
+    "tambienEnNoticiasDe": ["APM", "Asociación de la Prensa de Madrid"],
+    "maxParrafos": 3
+  },
+  "fuentes": [
+    { "nombre": "Dircomfidencial", "rss": "https://dircomfidencial.com/medios/feed/", "todas": true, "seccion": "especializados" },
+    { "nombre": "Laboratorio de Periodismo", "rss": "https://laboratoriodeperiodismo.org/feed/", "todas": true, "seccion": "especializados" },
+    { "nombre": "El Confidencial Digital", "rss": "https://www.elconfidencialdigital.com/rss/medios/", "todas": true, "seccion": "especializados" },
+    { "nombre": "Reporteros Sin Fronteras", "rss": "https://www.rsf-es.org/feed/", "todas": true, "seccion": "especializados" },
+    { "nombre": "Infoperiodistas", "rss": "https://diario.infoperiodistas.info/category/medios/feed/", "todas": true, "seccion": "especializados" },
+    { "nombre": "FAPE", "rss": "https://fape.es/feed/", "todas": true, "seccion": "especializados" },
+    { "nombre": "Revista de Innovación en Periodismo", "rss": "https://mip.umh.es/blog/feed.xml", "todas": true, "seccion": "especializados" },
+    { "nombre": "Europa Press", "rss": "https://www.europapress.es/rss/rss.aspx" },
+    { "nombre": "The Conversation", "rss": "https://theconversation.com/es/articles.atom?language=es" }
+  ],
+  "excluirDominios": [
+    ".ar", ".mx", ".co", ".pe", ".cl", ".ve", ".ec", ".uy", ".py", ".bo", ".gt", ".cr", ".pa",
+    ".do", ".hn", ".sv", ".ni", ".cu", ".pr", ".vn", ".us", ".br",
+    "facebook.com", "instagram.com", "x.com", "twitter.com", "youtube.com", "howl.link",
+    "infobae.com", "tudn.com", "c5n.com", "cpj.org", "ansalatina.com", "dw.com", "rfi.fr",
+    "elinformadorvenezuela.com", "laprensa.com.ni", "sana.sy", "vietnam.vn"
+  ],
+  "excluirTitulos": [
+    "dónde ver",
+    "horario, canal",
+    "a qué hora es el partido",
+    "avance del capítulo",
+    "programación de la televisión",
+    "así visten",
+    "look"
+  ],
+  "antiguedadMaxHoras": 30,
+  "fragmentoMaxCaracteres": 200,
+  "pausaEntreFuentesMs": 1000
+}

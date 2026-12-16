@@ -1,0 +1,55 @@
+name: Resumen de prensa APM
+
+on:
+  schedule:
+    # Respaldo: GitHub puede retrasar las ejecuciones programadas varias horas. Para que llegue
+    # puntual, lánzalo desde cron-job.org (ver README). 05:30 UTC = 6:30 en invierno, 7:30 en verano.
+    - cron: '30 5 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      solo_a_mi:
+        description: 'Enviármelo solo a mí (prueba, no marca nada como enviado)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: prensa-apm
+
+jobs:
+  prensa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Historial propio, separado del de la vigilancia diaria.
+      - name: Recuperar historial
+        uses: actions/cache/restore@v6
+        with:
+          path: resultados/prensa-apm
+          key: prensa-apm-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: prensa-apm-
+
+      - name: Recoger y enviar correo
+        run: npm run prensa-apm
+        env:
+          GMAIL_USUARIO: ${{ secrets.GMAIL_USUARIO }}
+          GMAIL_CONTRASENA_APP: ${{ secrets.GMAIL_CONTRASENA_APP }}
+          CORREO_DESTINO: ${{ secrets.CORREO_DESTINO }}
+          CORREO_DESTINO_APM: ${{ secrets.CORREO_DESTINO_APM }}
+          SOLO_A_MI: ${{ inputs.solo_a_mi }}
+
+      - name: Guardar historial
+        uses: actions/cache/save@v6
+        with:
+          path: resultados/prensa-apm
+          key: prensa-apm-${{ github.run_id }}-${{ github.run_attempt }}

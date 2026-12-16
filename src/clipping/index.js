@@ -8,28 +8,36 @@ import { normalizar, limpiarHtml, recortar, buscarPalabras } from '../lib/texto.
 import { RAIZ, carpetaResultados, cargarVistos, guardarVistos, guardarDelDia, esperar } from '../lib/salida.js';
 import { resolverEnlace, buscarEnArticulo } from './articulo.js';
 
-const RUTA_CONFIG = path.join(RAIZ, 'config', 'clipping.json');
-const CARPETA = carpetaResultados('clipping');
-
 export async function ejecutar() {
   const { guardar } = await recoger();
   await guardar();
 }
 
 // Devuelve los recortes nuevos y una función para guardarlos y marcarlos como vistos.
-export async function recoger() {
-  const config = await leerJson(RUTA_CONFIG);
+// Otras tareas (p. ej. el resumen de prensa) reutilizan este clipping con su propia
+// configuración y su propio historial de vistos.
+export async function recoger({ config: archivoConfig = 'clipping.json', carpeta = 'clipping', titulo = 'Clipping de medios' } = {}) {
+  const config = await leerJson(path.join(RAIZ, 'config', archivoConfig));
+  const CARPETA = carpetaResultados(carpeta);
+  const limite = limiteAntiguedad(config.antiguedadMaxHoras);
+  // Expresiones que descartan un titular (sin tildes ni mayúsculas), p. ej. "donde ver".
+  const excluir = (config.excluirTitulos ?? []).map((t) => new RegExp(normalizar(t)));
   const textoCompleto = { nombres: [], tambienEnNoticiasDe: [], maxParrafos: 3, ...config.textoCompleto };
+  config.palabrasClave ??= [];
   const parser = new Parser({
     timeout: 20000,
     headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ClippingInterno/0.1)' },
-    customFields: { item: ['source'] },
+    // `source` da el nombre del medio; con keepArray se conserva también su atributo url.
+    customFields: { item: ['source', ['source', 'sourceXml', { keepArray: true }]] },
   });
 
   const vistos = await cargarVistos(CARPETA);
   const fuentes = [
     ...config.fuentes.map((f) => ({ ...f, etiqueta: f.nombre })),
-    ...config.busquedasGoogleNews.map((q) => fuenteGoogle(q)),
+    // Una búsqueda puede ser un texto o { consulta, seccion }.
+    ...(config.busquedasGoogleNews ?? []).map((b) => (typeof b === 'string'
+      ? fuenteGoogle(b)
+      : { ...fuenteGoogle(b.consulta), seccion: b.seccion })),
     // Google busca en el texto completo, así que encuentra menciones que no están en el titular.
     ...textoCompleto.nombres.map((n) => fuenteGoogle(`"${n}"`, n)),
   ];
@@ -40,9 +48,14 @@ export async function recoger() {
       const feed = await parser.parseURL(fuente.rss);
       let relevantes = 0;
       for (const item of feed.items) {
+        if (dominioExcluido(item, config.excluirDominios)) continue;
         const recorte = procesar(item, fuente, config);
+        if (!recorte) continue;
+        if (excluir.some((re) => re.test(normalizar(recorte.titulo)))) continue;
+        if (limite && recorte.fecha && new Date(recorte.fecha) < limite) continue;
         // Lo que sale buscando un nombre se queda pendiente de comprobar en el artículo.
-        if (!recorte || (recorte.coincidencias.length === 0 && !fuente.nombreBuscado)) continue;
+        // Las fuentes con `todas` son especializadas: entra todo lo que publican.
+        if (recorte.coincidencias.length === 0 && !fuente.nombreBuscado && !fuente.todas) continue;
         // Se descarta si ya salió por el enlace o por el mismo titular en otro medio.
         const claves = [recorte.enlace, normalizar(recorte.titulo)].filter(Boolean);
         if (claves.some((c) => vistos.has(c))) continue;
@@ -62,7 +75,7 @@ export async function recoger() {
 
   const guardar = async () => {
     await guardarDelDia(CARPETA, recortes, {
-      titulo: 'Clipping de medios',
+      titulo,
       nota: 'Uso interno: titular, fragmento, párrafos con menciones y enlace a la fuente original.',
     });
     await guardarVistos(CARPETA, vistos);
@@ -125,8 +138,11 @@ function procesar(item, fuente, config) {
   if (medio && titulo.endsWith(` - ${medio}`)) titulo = titulo.slice(0, -(medio.length + 3));
 
   const resumen = item.contentSnippet || limpiarHtml(item.content || item.summary || '');
+  // Google News repite el titular como resumen y le añade el nombre del medio
+  // (p. ej. "… RTVE"): entonces solo se busca en el titular.
+  const repiteTitular = resumen.startsWith(titulo);
   // También se filtran los resultados de Google News: Google no distingue mayúsculas de minúsculas.
-  const coincidencias = buscarPalabras(`${titulo} ${resumen}`, config.palabrasClave);
+  const coincidencias = buscarPalabras(repiteTitular ? titulo : `${titulo} ${resumen}`, config.palabrasClave);
 
   return {
     fecha: item.isoDate ?? '',
@@ -134,11 +150,34 @@ function procesar(item, fuente, config) {
     organismo: '',
     titulo,
     // Google News repite el titular como resumen; en ese caso no aporta nada.
-    fragmento: resumen.startsWith(titulo) ? '' : recortar(resumen, config.fragmentoMaxCaracteres),
+    fragmento: repiteTitular ? '' : recortar(resumen, config.fragmentoMaxCaracteres),
     enlace: item.link ?? '',
     coincidencias,
+    seccion: fuente.seccion,
     nombreBuscado: fuente.nombreBuscado,
   };
+}
+
+// Google News indica la web del medio en <source url="…">. `excluirDominios` admite
+// terminaciones (".ar", "facebook.com") para descartar medios extranjeros o redes sociales.
+function dominioExcluido(item, excluir = []) {
+  const url = item.sourceXml?.[0]?.$?.url;
+  if (!url || excluir.length === 0) return false;
+  let host;
+  try {
+    host = new URL(url).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return excluir.some((d) => host === d.replace(/^\./, '') || host.endsWith(d.startsWith('.') ? d : `.${d}`));
+}
+
+// Solo entran noticias recientes: las fuentes especializadas devuelven sus últimas
+// entradas aunque tengan días. Los lunes se amplía para cubrir el fin de semana.
+function limiteAntiguedad(horas) {
+  if (!horas) return null;
+  const total = new Date().getDay() === 1 ? horas + 48 : horas;
+  return new Date(Date.now() - total * 3600 * 1000);
 }
 
 function medioDe(item, fuente) {

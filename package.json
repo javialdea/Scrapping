@@ -8,7 +8,8 @@
     "clipping": "node src/run.js clipping",
     "sector-publico": "node src/run.js sector-publico",
     "diario": "node --env-file-if-exists=.env src/run.js diario",
-    "plenos": "node src/run.js plenos"
+    "plenos": "node src/run.js plenos",
+    "prensa-apm": "node --env-file-if-exists=.env src/run.js prensa-apm"
   },
   "engines": {
     "node": ">=22"

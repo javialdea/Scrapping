@@ -3,11 +3,11 @@
 //      npm run diario -- --prueba → solo genera una vista previa, sin enviar ni marcar nada
 import path from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
-import nodemailer from 'nodemailer';
 import * as sectorPublico from '../sector-publico/index.js';
 import * as clipping from '../clipping/index.js';
 import { carpetaResultados, fechaLocal } from '../lib/salida.js';
 import { componerCorreo } from './correo.js';
+import { enviar } from '../lib/envio.js';
 
 const SECCIONES = [
   { fuente: 'Plataforma de Contratación del Sector Público', titulo: 'Licitaciones', corto: 'licitaciones' },
@@ -43,7 +43,7 @@ export async function ejecutar() {
   if (correo.total === 0 && process.env.ENVIAR_SIN_NOVEDADES === 'no') {
     console.log('\nSin novedades: no se envía correo.');
   } else {
-    await enviar(correo);
+    await enviar(correo, { remitente: 'Vigilancia diaria', destino: process.env.CORREO_DESTINO });
     console.log(`\nCorreo enviado: ${correo.asunto}`);
   }
 
@@ -52,21 +52,3 @@ export async function ejecutar() {
   await prensa.guardar();
 }
 
-async function enviar({ asunto, html, texto }) {
-  const { GMAIL_USUARIO, GMAIL_CONTRASENA_APP, CORREO_DESTINO } = process.env;
-  const faltan = Object.entries({ GMAIL_USUARIO, GMAIL_CONTRASENA_APP, CORREO_DESTINO })
-    .filter(([, v]) => !v).map(([k]) => k);
-  if (faltan.length) throw new Error(`Faltan variables de entorno: ${faltan.join(', ')}`);
-
-  const transporte = nodemailer.createTransport({
-    service: 'gmail',
-    auth: { user: GMAIL_USUARIO, pass: GMAIL_CONTRASENA_APP.replace(/\s/g, '') },
-  });
-  await transporte.sendMail({
-    from: `Vigilancia diaria <${GMAIL_USUARIO}>`,
-    to: CORREO_DESTINO,
-    subject: asunto,
-    text: texto,
-    html,
-  });
-}
